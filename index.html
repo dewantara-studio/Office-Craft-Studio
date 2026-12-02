@@ -445,13 +445,12 @@
    ========================================================================= */
 
 const firebaseConfig = {
-  apiKey: "AIzaSyAwABtavcBrSTYRL9mlmHM01z_fbz2wkiA",
-  authDomain: "officecraft-studio.firebaseapp.com",
-  projectId: "officecraft-studio",
-  storageBucket: "officecraft-studio.firebasestorage.app",
-  messagingSenderId: "625737188043",
-  appId: "1:625737188043:web:acea90962a0964a5eb514e",
-  measurementId: "G-5TGEYWHVC3"
+  apiKey: "GANTI_DENGAN_API_KEY_FIREBASE_MU",
+  authDomain: "GANTI_DENGAN_PROJECT_ID.firebaseapp.com",
+  projectId: "GANTI_DENGAN_PROJECT_ID",
+  storageBucket: "GANTI_DENGAN_PROJECT_ID.appspot.com",
+  messagingSenderId: "GANTI_DENGAN_SENDER_ID",
+  appId: "GANTI_DENGAN_APP_ID"
 };
 
 let fbReady = false;
@@ -1009,8 +1008,46 @@ function goProfile(){
       const earned = (u.badges||[]).includes(b.id);
       return `<div class="badge-item ${earned?'':'locked'}"><span class="bi-icon">${earned?b.icon:'🔒'}</span><div class="bi-title">${b.title}</div></div>`;
     }).join('')}</div>
+  </div>
+  <div class="profile-card">
+    <h3 style="font-size:15px;margin-bottom:6px;">🔑 Ganti Password</h3>
+    <p style="font-size:12.5px;color:var(--ink-soft);margin-bottom:14px;line-height:1.6;">Masukkan password lama, lalu password baru (minimal 6 karakter). Kalau lupa password lama, minta guru/admin menghapus akunmu di Firebase supaya kamu bisa daftar ulang.</p>
+    <div class="field"><label>Password lama</label><input type="password" id="pwOld" autocomplete="current-password"></div>
+    <div class="field"><label>Password baru</label><input type="password" id="pwNew" autocomplete="new-password"></div>
+    <div class="field"><label>Ulangi password baru</label><input type="password" id="pwNew2" autocomplete="new-password"></div>
+    <div class="auth-error" id="pwMsg" style="min-height:18px;"></div>
+    <button class="btn btn-sm" onclick="changePassword()">Simpan Password Baru</button>
   </div>`;
   document.getElementById('viewRoot').innerHTML = html;
+}
+async function changePassword(){
+  const msg = document.getElementById('pwMsg');
+  const oldP = document.getElementById('pwOld').value;
+  const newP = document.getElementById('pwNew').value;
+  const newP2 = document.getElementById('pwNew2').value;
+  msg.style.color='var(--ppt)';
+  if(!oldP || !newP || !newP2){ msg.textContent='Lengkapi semua kolom.'; return; }
+  if(newP.length<6){ msg.textContent='Password baru minimal 6 karakter.'; return; }
+  if(newP!==newP2){ msg.textContent='Password baru dan ulangannya belum sama.'; return; }
+  if(newP===oldP){ msg.textContent='Password baru harus berbeda dari yang lama.'; return; }
+  const u = currentUser();
+  if(!fbReady || !fauth.currentUser){ msg.textContent='Sesi login tidak ditemukan. Silakan keluar lalu masuk lagi.'; return; }
+  msg.textContent='Menyimpan...'; msg.style.color='var(--ink-soft)';
+  try{
+    const cred = firebase.auth.EmailAuthProvider.credential(usernameToEmail(u.username), oldP);
+    await fauth.currentUser.reauthenticateWithCredential(cred);
+    await fauth.currentUser.updatePassword(newP);
+    msg.style.color='var(--excel)';
+    msg.textContent='🟢 Hebat! Password berhasil diganti.';
+    ['pwOld','pwNew','pwNew2'].forEach(id=>{ document.getElementById(id).value=''; });
+  }catch(e){
+    console.error(e);
+    msg.style.color='var(--ppt)';
+    if(e.code==='auth/wrong-password' || e.code==='auth/invalid-credential' || e.code==='auth/invalid-login-credentials') msg.textContent='Password lama belum tepat. Coba lagi.';
+    else if(e.code==='auth/weak-password') msg.textContent='Password baru terlalu lemah, minimal 6 karakter.';
+    else if(e.code==='auth/too-many-requests') msg.textContent='Terlalu banyak percobaan. Tunggu sebentar lalu coba lagi.';
+    else msg.textContent='Gagal mengganti password. Coba keluar lalu masuk lagi.';
+  }
 }
 
 function findNextLevel(u){
